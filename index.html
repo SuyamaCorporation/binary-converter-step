@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2進数変換ステップ解説</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  body { background-color: #030712; }
+  .bit-net { background: #1a2744; }
+  .bit-host { background: #1a3a1a; }
+  .bit-zero { color: #4b5563; }
+  .step-row { animation: slideIn 0.2s ease-out; }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(-10px); } to { opacity: 1; transform: translateX(0); } }
+  .bit-box { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; font-family: monospace; font-size: 14px; font-weight: bold; }
+  .power-label { font-size: 9px; }
+  input[type=number]::-webkit-inner-spin-button { -webkit-appearance: none; }
+</style>
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen font-sans">
+<div class="max-w-4xl mx-auto px-4 py-8">
+  <header class="mb-8">
+    <h1 class="text-3xl font-bold text-white mb-1">2進数変換 ステップ解説</h1>
+    <p class="text-gray-400 text-sm">10進数 ↔ 2進数 ↔ 16進数 — 変換の仕組みをステップで学ぶ</p>
+  </header>
+
+  <!-- Input Section -->
+  <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+      <label class="block text-xs text-gray-400 mb-2 font-medium">10進数 (Decimal)</label>
+      <input id="inp-dec" type="number" min="-2147483648" max="4294967295" placeholder="例: 42"
+        class="w-full bg-gray-800 text-white text-xl font-mono rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-blue-500"
+        aria-label="10進数入力">
+    </div>
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+      <label class="block text-xs text-gray-400 mb-2 font-medium">2進数 (Binary)</label>
+      <input id="inp-bin" type="text" placeholder="例: 101010"
+        class="w-full bg-gray-800 text-white text-xl font-mono rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-green-500"
+        aria-label="2進数入力">
+    </div>
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+      <label class="block text-xs text-gray-400 mb-2 font-medium">16進数 (Hex)</label>
+      <input id="inp-hex" type="text" placeholder="例: 2A"
+        class="w-full bg-gray-800 text-white text-xl font-mono rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-purple-500"
+        aria-label="16進数入力">
+    </div>
+  </div>
+
+  <!-- Options -->
+  <div class="flex flex-wrap gap-4 mb-6 items-center">
+    <div class="flex items-center gap-2">
+      <label class="text-sm text-gray-400">ビット幅:</label>
+      <select id="sel-bits" class="bg-gray-800 text-white text-sm rounded-lg px-3 py-1.5 border border-gray-700 focus:outline-none" aria-label="ビット幅選択">
+        <option value="8">8ビット</option>
+        <option value="16">16ビット</option>
+        <option value="32" selected>32ビット</option>
+      </select>
+    </div>
+    <div class="flex items-center gap-2">
+      <label class="text-sm text-gray-400">モード:</label>
+      <button id="btn-signed" class="px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white font-medium" data-mode="signed" aria-pressed="true">符号あり (2の補数)</button>
+      <button id="btn-unsigned" class="px-3 py-1.5 text-sm rounded-lg bg-gray-700 text-gray-300" data-mode="unsigned" aria-pressed="false">符号なし</button>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="result-area" class="space-y-5"></div>
+
+  <!-- Arithmetic Demo -->
+  <div class="mt-8 bg-gray-900 rounded-xl p-5 border border-gray-800">
+    <h2 class="text-lg font-semibold text-white mb-4">➕ 2進数加減算デモ</h2>
+    <div class="flex flex-wrap gap-3 items-center mb-4">
+      <input id="arith-a" type="number" placeholder="値A" value="45"
+        class="w-28 bg-gray-800 text-white font-mono rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-blue-500"
+        aria-label="演算値A">
+      <select id="arith-op" class="bg-gray-800 text-white rounded-lg px-3 py-2 border border-gray-700 focus:outline-none" aria-label="演算子">
+        <option value="+">+</option>
+        <option value="-">-</option>
+      </select>
+      <input id="arith-b" type="number" placeholder="値B" value="27"
+        class="w-28 bg-gray-800 text-white font-mono rounded-lg px-3 py-2 border border-gray-700 focus:outline-none focus:border-blue-500"
+        aria-label="演算値B">
+      <button id="btn-calc" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-lg font-medium transition-colors">計算</button>
+    </div>
+    <div id="arith-result" class="font-mono text-sm space-y-1"></div>
+  </div>
+
+  <!-- History -->
+  <div class="mt-8">
+    <div class="flex justify-between items-center mb-3">
+      <h2 class="text-lg font-semibold text-white">🕐 変換履歴</h2>
+      <button id="btn-clear-hist" class="text-xs text-gray-500 hover:text-gray-300 transition-colors">クリア</button>
+    </div>
+    <div id="history-list" class="space-y-2"></div>
+  </div>
+</div>
+
+<script>
+let signedMode = true;
+let bitWidth = 32;
+let history = JSON.parse(localStorage.getItem('binconv_history') || '[]');
+
+function saveHistory() {
+  localStorage.setItem('binconv_history', JSON.stringify(history.slice(0, 10)));
+}
+
+function toBin(n, bits, signed) {
+  if (signed && n < 0) {
+    const pos = Math.abs(n);
+    const inv = (~(pos >>> 0) + 1) >>> 0;
+    return inv.toString(2).slice(-bits).padStart(bits, '1');
+  }
+  return (n >>> 0).toString(2).slice(-bits).padStart(bits, '0');
+}
+
+function fromBin(s, signed) {
+  const n = parseInt(s, 2);
+  if (signed && s[0] === '1') {
+    return n - Math.pow(2, s.length);
+  }
+  return n;
+}
+
+function renderBitDiagram(binStr, bits) {
+  const n = parseInt(binStr, 2);
+  const cells = binStr.split('').map((bit, i) => {
+    const pos = bits - 1 - i;
+    const power = Math.pow(2, pos);
+    const isOne = bit === '1';
+    return `<div class="flex flex-col items-center gap-0.5 mx-0.5">
+      <span class="power-label text-gray-500">${pos < 10 ? pos : pos}</span>
+      <div class="bit-box ${isOne ? 'bg-blue-600 text-white' : 'bg-gray-800 text-gray-600'} border ${isOne ? 'border-blue-400' : 'border-gray-700'}">${bit}</div>
+      <span class="power-label ${isOne ? 'text-blue-400' : 'text-gray-600'}">${power >= 1000 ? (power >= 1000000 ? 'M' : 'K') : power}</span>
+    </div>`;
+  });
+  // Group by 4
+  const groups = [];
+  for (let i = 0; i < cells.length; i += 4) {
+    groups.push(`<div class="flex">${cells.slice(i, i + 4).join('')}</div>`);
+  }
+  return `<div class="overflow-x-auto"><div class="flex gap-1 flex-wrap">${groups.join('')}</div></div>`;
+}
+
+function renderDivSteps(decVal) {
+  if (decVal === 0) return '<p class="text-gray-400">0 は 0b0</p>';
+  const isNeg = decVal < 0;
+  const absVal = Math.abs(decVal);
+  let n = absVal;
+  const steps = [];
+  while (n > 0) {
+    steps.push({ quot: Math.floor(n / 2), rem: n % 2, val: n });
+    n = Math.floor(n / 2);
+  }
+  const rows = steps.map((s, i) => `
+    <div class="step-row flex items-center gap-3 py-1 border-b border-gray-800">
+      <span class="text-gray-300 font-mono w-24 text-right">${s.val}</span>
+      <span class="text-gray-500">÷ 2 =</span>
+      <span class="text-gray-300 font-mono w-24">${s.quot} 余り</span>
+      <span class="font-mono font-bold text-lg ${s.rem === 1 ? 'text-blue-400' : 'text-gray-400'}">${s.rem}</span>
+      ${i === steps.length - 1 ? '<span class="text-xs text-gray-500">← MSB</span>' : ''}
+    </div>`).join('');
+  const binResult = steps.map(s => s.rem).reverse().join('');
+  return `
+    <p class="text-sm text-gray-400 mb-2">${isNeg ? `|${decVal}| = ${absVal} を変換` : ''} 余りを下から読む ↑</p>
+    <div class="space-y-0">${rows}</div>
+    <p class="mt-3 font-mono text-blue-300">→ 2進数: <strong>${binResult}</strong>${isNeg ? ' (絶対値)' : ''}</p>`;
+}
+
+function renderBin2DecSteps(binStr) {
+  const bits = binStr.split('');
+  const len = bits.length;
+  const terms = bits.map((b, i) => {
+    const exp = len - 1 - i;
+    const val = parseInt(b) * Math.pow(2, exp);
+    return { b, exp, val };
+  }).filter(t => t.b === '1');
+  const rows = terms.map(t => `
+    <div class="step-row flex items-center gap-2 py-1 border-b border-gray-800">
+      <span class="font-mono text-green-400">1</span>
+      <span class="text-gray-500">× 2^${t.exp}</span>
+      <span class="text-gray-500">=</span>
+      <span class="font-mono text-green-300">${t.val}</span>
+    </div>`).join('');
+  const total = terms.reduce((a, t) => a + t.val, 0);
+  return `
+    <div>${rows}</div>
+    <p class="mt-3 font-mono text-green-300">→ 合計: <strong>${total}</strong></p>`;
+}
+
+function update(source, val) {
+  if (val === null || val === undefined || isNaN(val)) return;
+
+  let decVal, binStr, hexStr;
+
+  if (source === 'dec') {
+    decVal = val;
+    binStr = toBin(decVal, bitWidth, signedMode);
+    hexStr = signedMode && decVal < 0
+      ? (((decVal >>> 0) & ((1 << bitWidth) - 1 || 0xFFFFFFFF)).toString(16).toUpperCase())
+      : (decVal >>> 0).toString(16).toUpperCase().padStart(Math.ceil(bitWidth / 4), '0');
+  } else if (source === 'bin') {
+    binStr = val.padStart(bitWidth, '0');
+    decVal = fromBin(binStr, signedMode);
+    hexStr = parseInt(binStr, 2).toString(16).toUpperCase().padStart(Math.ceil(bitWidth / 4), '0');
+  } else {
+    hexStr = val.toUpperCase();
+    const n = parseInt(val, 16);
+    binStr = n.toString(2).padStart(bitWidth, '0').slice(-bitWidth);
+    decVal = fromBin(binStr, signedMode);
+  }
+
+  // Update inputs (except source)
+  if (source !== 'dec') document.getElementById('inp-dec').value = decVal;
+  if (source !== 'bin') document.getElementById('inp-bin').value = binStr;
+  if (source !== 'hex') document.getElementById('inp-hex').value = hexStr;
+
+  // Add to history
+  const entry = { dec: decVal, bin: binStr.replace(/^0+/, '') || '0', hex: hexStr };
+  if (!history.length || history[0].dec !== decVal) {
+    history.unshift(entry);
+    history = history.slice(0, 10);
+    saveHistory();
+    renderHistory();
+  }
+
+  // Render result area
+  const ra = document.getElementById('result-area');
+  ra.innerHTML = `
+    <div class="bg-gray-900 rounded-xl p-5 border border-gray-800">
+      <h2 class="text-base font-semibold text-gray-300 mb-3">🔲 ${bitWidth}ビット配置図</h2>
+      ${renderBitDiagram(binStr, bitWidth)}
+      <div class="mt-3 flex gap-6 text-sm">
+        <span class="text-blue-400">■ = 1 (ビット立つ)</span>
+        <span class="text-gray-600">■ = 0</span>
+        ${signedMode && binStr[0] === '1' ? '<span class="text-red-400">⚠ 負数 (MSB=1)</span>' : ''}
+      </div>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div class="bg-gray-900 rounded-xl p-5 border border-gray-800">
+        <h2 class="text-base font-semibold text-gray-300 mb-3">📐 10進数 → 2進数 (割り算法)</h2>
+        ${renderDivSteps(decVal)}
+      </div>
+      <div class="bg-gray-900 rounded-xl p-5 border border-gray-800">
+        <h2 class="text-base font-semibold text-gray-300 mb-3">📐 2進数 → 10進数 (位置価値)</h2>
+        ${renderBin2DecSteps(binStr.replace(/^0+/, '') || '0')}
+      </div>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+      <h2 class="text-base font-semibold text-gray-300 mb-2">🔄 16進数変換</h2>
+      <p class="text-sm text-gray-400 mb-2">2進数を4ビットずつグループ化:</p>
+      <div class="flex flex-wrap gap-2 font-mono">
+        ${chunkStr(binStr, 4).map((g, i) => `
+          <div class="flex flex-col items-center gap-1">
+            <span class="text-xs text-gray-500">${g}</span>
+            <span class="bg-purple-800 text-purple-200 px-2 py-0.5 rounded text-sm">${parseInt(g, 2).toString(16).toUpperCase()}</span>
+          </div>`).join('<span class="text-gray-600 self-center">→</span>')}
+        <span class="self-center text-gray-500 ml-2">= 0x${hexStr}</span>
+      </div>
+    </div>
+  `;
+}
+
+function chunkStr(str, size) {
+  const chunks = [];
+  for (let i = 0; i < str.length; i += size) chunks.push(str.slice(i, i + size));
+  return chunks;
+}
+
+function renderHistory() {
+  const el = document.getElementById('history-list');
+  if (!history.length) { el.innerHTML = '<p class="text-gray-600 text-sm">履歴なし</p>'; return; }
+  el.innerHTML = history.map(h => `
+    <div class="bg-gray-900 rounded-lg px-4 py-2 border border-gray-800 flex flex-wrap gap-4 text-sm font-mono cursor-pointer hover:border-gray-600 transition-colors"
+      onclick="loadFromHistory(${h.dec})">
+      <span class="text-blue-300">DEC: ${h.dec}</span>
+      <span class="text-green-300">BIN: ${h.bin}</span>
+      <span class="text-purple-300">HEX: ${h.hex}</span>
+    </div>`).join('');
+}
+
+function loadFromHistory(dec) {
+  document.getElementById('inp-dec').value = dec;
+  update('dec', dec);
+}
+
+// Arithmetic demo
+document.getElementById('btn-calc').addEventListener('click', () => {
+  const a = parseInt(document.getElementById('arith-a').value);
+  const b = parseInt(document.getElementById('arith-b').value);
+  const op = document.getElementById('arith-op').value;
+  if (isNaN(a) || isNaN(b)) return;
+  const result = op === '+' ? a + b : a - b;
+  const binA = toBin(a, 8, true);
+  const binB = toBin(op === '-' ? -b : b, 8, true);
+  const binR = toBin(result, 8, true);
+  const el = document.getElementById('arith-result');
+  const label = op === '-' ? `${a} + (${b}の2の補数 = ${toBin(-b, 8, true)})` : '';
+  el.innerHTML = `
+    <div class="bg-gray-800 rounded-lg p-4">
+      ${op === '-' ? `<p class="text-xs text-gray-400 mb-2">引き算 = 引く数の2の補数を加算</p>` : ''}
+      <div class="space-y-1">
+        <div class="flex gap-3"><span class="text-gray-500 w-4"> </span><span class="text-blue-300">${binA}</span><span class="text-gray-500">(${a})</span></div>
+        <div class="flex gap-3"><span class="text-gray-400 w-4">${op}</span><span class="text-green-300">${binB}</span><span class="text-gray-500">(${op === '-' ? `-${b}` : b})</span></div>
+        <div class="border-t border-gray-600 pt-1 flex gap-3"><span class="text-gray-400 w-4">=</span><span class="text-yellow-300">${binR}</span><span class="text-gray-500">(${result})</span></div>
+      </div>
+      ${op === '-' ? `<p class="text-xs text-gray-500 mt-2">2の補数: ビット反転 + 1</p>` : ''}
+    </div>`;
+});
+
+// Signed/unsigned toggle
+document.getElementById('btn-signed').addEventListener('click', () => {
+  signedMode = true;
+  document.getElementById('btn-signed').className = 'px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white font-medium';
+  document.getElementById('btn-unsigned').className = 'px-3 py-1.5 text-sm rounded-lg bg-gray-700 text-gray-300';
+  retrigger();
+});
+document.getElementById('btn-unsigned').addEventListener('click', () => {
+  signedMode = false;
+  document.getElementById('btn-signed').className = 'px-3 py-1.5 text-sm rounded-lg bg-gray-700 text-gray-300';
+  document.getElementById('btn-unsigned').className = 'px-3 py-1.5 text-sm rounded-lg bg-blue-600 text-white font-medium';
+  retrigger();
+});
+
+document.getElementById('sel-bits').addEventListener('change', e => {
+  bitWidth = parseInt(e.target.value);
+  retrigger();
+});
+
+function retrigger() {
+  const v = document.getElementById('inp-dec').value;
+  if (v !== '') update('dec', parseInt(v));
+}
+
+document.getElementById('inp-dec').addEventListener('input', e => {
+  const v = parseInt(e.target.value);
+  if (!isNaN(v)) update('dec', v);
+});
+document.getElementById('inp-bin').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  if (/^[01]+$/.test(v)) update('bin', v);
+});
+document.getElementById('inp-hex').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  if (/^[0-9a-fA-F]+$/.test(v)) update('hex', v);
+});
+document.getElementById('btn-clear-hist').addEventListener('click', () => {
+  history = [];
+  saveHistory();
+  renderHistory();
+});
+
+// Init
+renderHistory();
+update('dec', 42);
+document.getElementById('inp-dec').value = 42;
+</script>
+</body>
+</html>
